@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Paste this into Firebase > Firestore Database > Rules, replace the two
+// example addresses with the Google accounts you both use, then click Publish.
+// Only those two accounts can read or change anything.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isHousehold() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'FIRST.PERSON@gmail.com',
+          'SECOND.PERSON@gmail.com'
+        ];
+    }
+
+    function validItem() {
+      let d = request.resource.data;
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.status in ['ok', 'low', 'out'];
+    }
+
+    match /items/{itemId} {
+      allow read: if isHousehold();
+      allow create, update: if isHousehold() && validItem();
+      allow delete: if isHousehold();
+    }
+  }
+}

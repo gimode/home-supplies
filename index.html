@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d5b">
+<meta name="description" content="Shared household supplies and shopping list">
+<title>Home Supplies</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f6f5f1; --card:#ffffff; --ink:#1d2421; --muted:#66706b; --line:#e4e2dc;
+  --brand:#2f7d5b; --brand-ink:#ffffff;
+  --ok:#2f7d5b; --low:#a8670f; --out:#c0392b;
+  --okbg:#e3f1e9; --lowbg:#fbefd5; --outbg:#fbe3df;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#131715; --card:#1c2220; --ink:#eef2ef; --muted:#9aa6a0; --line:#2b3431;
+    --brand:#4fb58a; --brand-ink:#06150e;
+    --ok:#4fb58a; --low:#e0a93b; --out:#ee7a6c;
+    --okbg:#1a2e25; --lowbg:#352b13; --outbg:#3a201c;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+
+/* header */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:max(12px,env(safe-area-inset-top)) 0 8px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.avatar{width:40px;height:40px;border-radius:50%;border:0;background:var(--brand);color:var(--brand-ink);font-weight:700;font-size:16px}
+.sync{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:2px}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.sync.busy .dot{background:var(--low)}
+.sync.off .dot{background:var(--out)}
+.sync.demo .dot{background:var(--muted)}
+
+/* shop add bar */
+.addbar{display:flex;gap:8px;margin:8px 0 16px}
+.addbar input,.search{flex:1;min-width:0;height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font:inherit}
+.addbar input:focus,.search:focus,dialog input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
+.btn{height:48px;padding:0 18px;border-radius:14px;border:0;background:var(--brand);color:var(--brand-ink);font-weight:650}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--line)}
+.search{width:100%;flex:none;margin:8px 0 16px;display:block}
+
+.listhead{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.listhead h2{font-size:15px;margin:0;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.link{background:none;border:0;color:var(--brand);font-weight:650;padding:8px 0 8px 12px}
+
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:2px 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.chip.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.chip small{font-size:12px;opacity:.85}
+.modes{display:inline-flex;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:2px}
+.modes button{border:0;background:none;height:32px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:650;color:var(--muted)}
+.modes button.on{background:var(--brand);color:var(--brand-ink)}
+.lh-right{display:flex;align-items:center;gap:4px}
+.chipset{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+.group{margin:0 0 18px}
+.group h3{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+.rows{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.row{display:flex;align-items:center;gap:6px;min-height:64px;padding:6px 14px 6px 6px;border-top:1px solid var(--line);transition:opacity .18s,transform .18s,max-height .18s;max-height:120px}
+.row:first-child{border-top:0}
+.row.leaving{opacity:0;transform:translateX(24px);max-height:0;min-height:0;padding-top:0;padding-bottom:0;overflow:hidden}
+.check{flex:none;width:52px;height:52px;border:0;background:none;display:grid;place-items:center;padding:0}
+.check span{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--muted);display:grid;place-items:center;color:transparent;transition:.12s}
+.check:active span{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);transform:scale(1.1)}
+.name{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 4px}
+.name .n{display:block;font-weight:600;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name .m{display:block;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{flex:none;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.tag.out{background:var(--outbg);color:var(--out)}
+.tag.low{background:var(--lowbg);color:var(--low)}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+
+.empty{text-align:center;color:var(--muted);padding:44px 16px}
+.empty .big{font-size:40px;line-height:1;margin-bottom:8px}
+.empty p{margin:6px 0 16px}
+
+/* bottom tabs */
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs .in{max-width:640px;margin:0 auto;display:flex}
+.tabs button{flex:1;height:60px;border:0;background:none;color:var(--muted);font-weight:650;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.tabs button[aria-selected="true"]{color:var(--brand)}
+.badge{min-width:22px;height:22px;border-radius:11px;background:var(--out);color:#fff;font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--brand);color:var(--brand-ink);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:9;background:#222a27;color:#fff;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:16px;width:max-content;max-width:min(92vw,520px);transition:.2s}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:none;border:0;color:#8fe0bb;font-weight:700;padding:4px 0}
+
+/* sheets */
+dialog{border:0;padding:0;width:100%;max-width:640px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--card);color:var(--ink);max-height:92dvh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sheet{padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.sh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sh-head h3{margin:0;font-size:19px}
+.x{width:40px;height:40px;border-radius:50%;border:0;background:var(--bg);color:var(--muted);font-size:16px}
+.sheet label{display:block;font-size:13px;font-weight:650;color:var(--muted);margin:14px 0 0}
+.sheet input{display:block;width:100%;height:48px;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.seg button{height:52px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:650;font-size:14px}
+.seg button.ok.on{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.seg button.low.on{background:var(--lowbg);border-color:var(--low);color:var(--low)}
+.seg button.out.on{background:var(--outbg);border-color:var(--out);color:var(--out)}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.sh-actions{display:flex;gap:10px;margin-top:20px}
+.sh-actions .btn{flex:1}
+.danger{background:var(--outbg);color:var(--out)}
+.kv{margin:14px 0;font-size:15px}
+.kv b{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
+
+/* auth screen */
+#auth{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px}
+#auth .card{max-width:380px}
+#auth img{width:84px;height:84px;border-radius:20px}
+#auth h2{margin:16px 0 6px;font-size:24px}
+#auth p{color:var(--muted);margin:0 0 20px}
+#auth .btn{width:100%}
+</style>
+</head>
+<body>
+
+<section id="auth" hidden></section>
+
+<div id="appui" hidden>
+  <div class="wrap">
+    <header class="top">
+      <div class="top-row">
+        <h1 id="title">Home Supplies</h1>
+        <button id="acct" class="avatar" data-act="account" aria-label="Account and settings">?</button>
+      </div>
+      <div id="sync" class="sync"><span class="dot"></span><span id="synctext"></span></div>
+    </header>
+
+    <main>
+      <section id="view-shop">
+        <form id="addform" class="addbar" autocomplete="off">
+          <input id="addinput" list="names" placeholder="Add something we need…" enterkeyhint="done" aria-label="Add something we need">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <datalist id="names"></datalist>
+        <div id="storechips" class="chips" role="group" aria-label="Filter by store" hidden></div>
+        <div class="listhead">
+          <h2 id="shophead"></h2>
+          <div class="lh-right">
+            <div class="modes" role="group" aria-label="Group list by">
+              <button data-act="mode" data-mode="store">By store</button>
+              <button data-act="mode" data-mode="aisle">By aisle</button>
+            </div>
+            <button class="link" data-act="share" id="sharebtn" hidden>Share</button>
+          </div>
+        </div>
+        <div id="shoplist"></div>
+      </section>
+
+      <section id="view-pantry" hidden>
+        <input id="search" class="search" type="search" placeholder="Search your supplies" aria-label="Search your supplies">
+        <div id="pantrylist"></div>
+      </section>
+    </main>
+  </div>
+
+  <button class="fab" id="fab" data-act="new" hidden>＋ Add item</button>
+
+  <nav class="tabs" aria-label="Main">
+    <div class="in" role="tablist">
+      <button role="tab" data-act="tab" data-tab="shop" aria-selected="true">🛒 To buy <span class="badge" id="badge" hidden></span></button>
+      <button role="tab" data-act="tab" data-tab="pantry" aria-selected="false">🏠 Pantry</button>
+    </div>
+  </nav>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script type="module">
+/* ============================ helpers ============================ */
+const CFG = window.APP_CONFIG || {};
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const STATUS = { ok: 'Stocked', low: 'Running low', out: 'Out' };
+const WEIGHT = { out: 0, low: 1, ok: 2 };
+const CAT_ORDER = ['Fridge & fresh', 'Pantry', 'Cleaning', 'Bathroom', 'Baby'];
+const STARTER = [
+  ['Fridge & fresh', ['Milk', 'Eggs', 'Butter', 'Cheese', 'Fruit', 'Vegetables', 'Bread']],
+  ['Pantry', ['Rice', 'Pasta', 'Cooking oil', 'Salt', 'Sugar', 'Flour', 'Coffee', 'Tea', 'Cereal']],
+  ['Cleaning', ['Dish soap', 'Laundry detergent', 'All-purpose cleaner', 'Sponges', 'Trash bags', 'Paper towels']],
+  ['Bathroom', ['Toilet paper', 'Hand soap', 'Shampoo', 'Body wash', 'Toothpaste']],
+  ['Baby', ['Diapers', 'Wipes', 'Diaper cream']],
+];
+
+function ago(ts) {
+  if (!ts) return '';
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  if (s < 90) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  const d = Math.round(s / 86400);
+  return d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : d < 60 ? Math.round(d / 7) + ' weeks ago' : Math.round(d / 30) + ' months ago';
+}
+function catRank(c) {
+  const i = CAT_ORDER.indexOf(c);
+  return i >= 0 ? i : (c === 'Other' ? 99 : 50);
+}
+/* ---- stores (where to buy) ---- */
+const ANY = 'Any store';
+const CONFIG_STORES = Array.isArray(CFG.stores) ? CFG.stores : ['PriceSmart', 'La Montana', 'Exito'];
+const PREF_KEY = 'hs_prefs_v1';
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } };
+const savePref = (k, v) => { try { const p = loadPrefs(); p[k] = v; localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {} };
+
+function knownStores() {
+  const seen = new Set(), out = [];
+  for (const s of [...CONFIG_STORES, ...state.items.map(i => i.store)]) {
+    const t = String(s || '').trim().replace(/\s+/g, ' ');
+    if (t && !seen.has(norm(t))) { seen.add(norm(t)); out.push(t); }
+  }
+  return out;
+}
+const canon = s => {
+  const t = String(s || '').trim().replace(/\s+/g, ' ');
+  if (!t) return '';
+  return knownStores().find(k => norm(k) === norm(t)) || t;
+};
+function groupItems(items, mode) {
+  if (mode !== 'store') return groupByCategory(items);
+  const order = knownStores();
+  const m = new Map();
+  for (const it of items) {
+    const k = canon(it.store) || ANY;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(it);
+  }
+  for (const arr of m.values())
+    arr.sort((a, b) => catRank(a.category || 'Other') - catRank(b.category || 'Other') || (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name));
+  const rank = k => k === ANY ? 1e6 : (i => i >= 0 ? i : 1e5)(order.findIndex(s => norm(s) === norm(k)));
+  return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+}
+
+function groupByCategory(items) {
+  const m = new Map();
+  for (const it of items) {
+    const c = (it.category || 'Other').trim() || 'Other';
+    if (!m.has(c)) m.set(c, []);
+    m.get(c).push(it);
+  }
+  for (const arr of m.values()) arr.sort((a, b) => (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name));
+  return [...m.entries()].sort((a, b) => catRank(a[0]) - catRank(b[0]) || a[0].localeCompare(b[0]));
+}
+
+/* ============================ state ============================ */
+const state = {
+  items: [],
+  tab: 'shop',
+  group: loadPrefs().group === 'aisle' ? 'aisle' : 'store',   // how the shopping list is grouped
+  storeFilter: '',                                           // '' = show every store
+  search: '',
+  auth: 'loading',          // loading | out | denied | error | in
+  user: null,               // {name, first, email}
+  meta: { pending: false, fromCache: false },
+  mode: 'local',            // local (demo) | cloud
+  errorText: '',
+};
+const byId = id => state.items.find(i => i.id === id);
+const me = () => state.user?.first || 'Someone';
+let store = null;
+
+/* ============================ stores ============================ */
+// Demo mode: everything stays on this device (localStorage).
+function makeLocalStore() {
+  const KEY = 'hs_items_v1';
+  let itemsCb = null, authCb = null;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+  const write = a => localStorage.setItem(KEY, JSON.stringify(a));
+  const emit = () => itemsCb && itemsCb(read(), { pending: false, fromCache: false });
+  window.addEventListener('storage', e => { if (e.key === KEY) emit(); });
+  return {
+    mode: 'local',
+    onItems(f) { itemsCb = f; },
+    onAuth(f) { authCb = f; },
+    start() { authCb('in', { name: 'You', first: 'You', email: '' }); emit(); },
+    signIn() {}, signOut() {},
+    save(id, fields, o = {}) {
+      const a = read();
+      let it = a.find(x => x.id === id);
+      if (!it) { it = { id, buyLog: [] }; a.push(it); }
+      Object.assign(it, fields);
+      it.buyLog = it.buyLog || [];
+      if (o.addBuy && !it.buyLog.includes(o.addBuy)) it.buyLog.push(o.addBuy);
+      if (o.removeBuy) it.buyLog = it.buyLog.filter(t => t !== o.removeBuy);
+      write(a); emit();
+    },
+    remove(id) { write(read().filter(x => x.id !== id)); emit(); },
+    reset() { localStorage.removeItem(KEY); emit(); },
+  };
+}
+
+// Shared mode: Firebase (free Spark plan). Works offline and syncs when back online.
+async function makeCloudStore(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  const [appM, authM, fsM] = await Promise.all([
+    import(base + 'firebase-app.js'),
+    import(base + 'firebase-auth.js'),
+    import(base + 'firebase-firestore.js'),
+  ]);
+  const app = appM.initializeApp(cfg);
+  const auth = authM.getAuth(app);
+  let db;
+  try {
+    db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) });
+  } catch { db = fsM.getFirestore(app); }
+  const col = fsM.collection(db, 'items');
+  let itemsCb = null, authCb = null, unsub = null;
+
+  return {
+    mode: 'cloud',
+    onItems(f) { itemsCb = f; },
+    onAuth(f) { authCb = f; },
+    start() {
+      authM.getRedirectResult(auth).catch(() => {});
+      authM.onAuthStateChanged(auth, user => {
+        if (unsub) { unsub(); unsub = null; }
+        if (!user) { authCb('out'); return; }
+        const name = user.displayName || user.email || 'You';
+        authCb('in', { name, first: name.split(/[ @]/)[0], email: user.email || '' });
+        unsub = fsM.onSnapshot(col, { includeMetadataChanges: true },
+          snap => itemsCb(snap.docs.map(d => ({ id: d.id, ...d.data() })), { pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }),
+          err => { if (err && err.code === 'permission-denied') authCb('denied'); else authCb('error', null, err && err.message); });
+      });
+    },
+    async signIn() {
+      const p = new authM.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: 'select_account' });
+      try { await authM.signInWithPopup(auth, p); }
+      catch (e) {
+        if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await authM.signInWithRedirect(auth, p);
+        else if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) throw e;
+      }
+    },
+    signOut() { return authM.signOut(auth); },
+    save(id, fields, o = {}) {
+      const data = { ...fields };
+      if (o.addBuy) data.buyLog = fsM.arrayUnion(o.addBuy);
+      if (o.removeBuy) data.buyLog = fsM.arrayRemove(o.removeBuy);
+      return fsM.setDoc(fsM.doc(db, 'items', id), data, { merge: true });
+    },
+    remove(id) { return fsM.deleteDoc(fsM.doc(db, 'items', id)); },
+  };
+}
+
+/* ============================ actions ============================ */
+function save(id, fields, o) {
+  try {
+    const p = store.save(id, fields, o);
+    if (p && p.catch) p.catch(() => toast('Could not save that. Check your connection and try again.'));
+  } catch { toast('Could not save that. Try again.'); }
+}
+const stamp = () => ({ updatedAt: Date.now(), updatedBy: me() });
+
+let toastTimer, batch = null;
+function toast(msg, label, action) {
+  batch = null;
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button type="button" id="toast-act">${esc(label)}</button>` : ''}`;
+  t._action = action || null;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); batch = null; }, 6000);
+}
+
+// The core loop: ticking an item in the shop list marks it as replenished.
+function tick(id) {
+  const it = byId(id);
+  if (!it || it.status === 'ok') return;
+  const ts = Date.now();
+  const undo = { id, status: it.status, bought: it.lastBought ?? null, ts };
+  save(id, { status: 'ok', lastBought: ts, updatedAt: ts, updatedBy: me() }, { addBuy: ts });
+  const b = batch || { undos: [] };
+  b.undos.push(undo);
+  const n = b.undos.length;
+  toast(n === 1 ? `${it.name} restocked` : `${n} items restocked`, 'Undo', () => {
+    for (const u of b.undos) save(u.id, { status: u.status, lastBought: u.bought, ...stamp() }, { removeBuy: u.ts });
+  });
+  batch = b;
+}
+
+function addFromBar(raw) {
+  const name = raw.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  const ex = state.items.find(i => norm(i.name) === norm(name));
+  if (ex) {
+    if (ex.status === 'ok') { save(ex.id, { status: 'out', ...stamp() }); toast(`${ex.name} added to the list`); }
+    else toast(`${ex.name} is already on the list`);
+    return;
+  }
+  const id = uid(), now = Date.now();
+  save(id, { name, category: 'Other', store: state.storeFilter || '', status: 'out', note: '', createdAt: now, updatedAt: now, updatedBy: me() });
+  toast(`${name} added to the list`, 'Set store', () => openItemSheet(id));
+}
+
+function addStarter() {
+  const have = new Set(state.items.map(i => norm(i.name)));
+  const now = Date.now();
+  for (const [category, names] of STARTER)
+    for (const name of names)
+      if (!have.has(norm(name))) save(uid(), { name, category, status: 'ok', note: '', createdAt: now, updatedAt: now, updatedBy: me() });
+  toast('Common items added. Edit or delete anything you do not use.');
+}
+
+async function shareList() {
+  const need = visibleNeed();
+  if (!need.length) return;
+  const lines = [state.storeFilter ? `Shopping list · ${state.storeFilter}` : 'Shopping list'];
+  for (const [cat, arr] of groupItems(need, state.group)) {
+    lines.push('', cat);
+    for (const i of arr) lines.push(`• ${i.name}${i.status === 'low' ? ' (running low)' : ''}${i.note ? ' – ' + i.note : ''}`);
+  }
+  const text = lines.join('\n');
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); toast('List copied. Paste it into any chat.'); }
+  } catch { /* cancelled */ }
+}
+
+/* ============================ rendering ============================ */
+function renderSync() {
+  const el = $('#sync'), tx = $('#synctext');
+  el.className = 'sync';
+  if (state.mode === 'local') { el.classList.add('demo'); tx.textContent = 'Demo mode · saved on this device only'; return; }
+  if (!navigator.onLine) { el.classList.add('off'); tx.textContent = 'Offline · changes are saved on this phone'; }
+  else if (state.meta.pending) { el.classList.add('busy'); tx.textContent = 'Syncing…'; }
+  else if (state.meta.fromCache) { el.classList.add('busy'); tx.textContent = 'Connecting…'; }
+  else tx.textContent = 'Synced with your household';
+}
+
+function metaLine(it, withWho) {
+  const bits = [];
+  // when grouped by store show the aisle (handy for walking the shop); when grouped by aisle show the store
+  const hint = state.group === 'store' ? it.category : canon(it.store);
+  if (hint && hint !== 'Other') bits.push(hint);
+  if (it.note) bits.push(it.note);
+  if (withWho && it.updatedAt) bits.push(`${it.updatedBy && it.updatedBy !== me() ? it.updatedBy + ' · ' : ''}${ago(it.updatedAt)}`);
+  return bits.join(' · ');
+}
+
+// Items to show on the shopping list, honouring the store filter.
+// Items with no store set can be bought anywhere, so they stay visible under every store.
+function visibleNeed() {
+  const need = state.items.filter(i => i.status !== 'ok');
+  const sf = state.storeFilter;
+  return sf ? need.filter(i => !canon(i.store) || norm(canon(i.store)) === norm(sf)) : need;
+}
+
+function renderChips(need) {
+  const stores = knownStores();
+  if (state.storeFilter && !stores.some(s => norm(s) === norm(state.storeFilter))) state.storeFilter = '';
+  const box = $('#storechips');
+  box.hidden = !stores.length;
+  if (!stores.length) return;
+  const count = s => need.filter(i => norm(canon(i.store)) === norm(s)).length;
+  box.innerHTML =
+    `<button class="chip${state.storeFilter ? '' : ' on'}" data-act="filter" data-store="">All <small>${need.length}</small></button>` +
+    stores.map(s => `<button class="chip${norm(s) === norm(state.storeFilter) ? ' on' : ''}" data-act="filter" data-store="${esc(s)}">${esc(s)} <small>${count(s)}</small></button>`).join('');
+}
+
+function renderShop() {
+  const need = state.items.filter(i => i.status !== 'ok');
+  const shown = visibleNeed();
+  renderChips(need);
+  document.querySelectorAll('.modes [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.group));
+  $('#shophead').textContent = shown.length ? `${shown.length} to buy${state.storeFilter ? ' · ' + state.storeFilter : ''}` : '';
+  $('#sharebtn').hidden = !shown.length;
+  const badge = $('#badge');
+  badge.hidden = !need.length; badge.textContent = need.length;
+  $('#names').innerHTML = state.items.map(i => `<option value="${esc(i.name)}">`).join('');
+
+  const box = $('#shoplist');
+  if (!state.items.length) {
+    box.innerHTML = `<div class="empty"><div class="big">🧺</div><b>Nothing here yet</b><p>Open the Pantry tab and add the things you usually buy.</p><button class="btn" data-act="tab" data-tab="pantry">Go to Pantry</button></div>`;
+    return;
+  }
+  if (!shown.length) {
+    box.innerHTML = state.storeFilter && need.length
+      ? `<div class="empty"><div class="big">✅</div><b>Nothing left for ${esc(state.storeFilter)}</b><p>Tap All to see the other stores.</p></div>`
+      : `<div class="empty"><div class="big">🎉</div><b>Nothing to buy</b><p>Everything is stocked. When something runs out, mark it in the Pantry or type it above.</p></div>`;
+    return;
+  }
+  box.innerHTML = groupItems(shown, state.group).map(([cat, arr]) => `
+    <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => `
+      <li class="row" data-id="${esc(it.id)}">
+        <button class="check" data-act="tick" aria-label="Bought ${esc(it.name)}"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+        <button class="name" data-act="edit"><span class="n">${esc(it.name)}</span><span class="m">${esc(metaLine(it, true))}</span></button>
+        <span class="tag ${it.status}">${it.status === 'out' ? 'Out' : 'Low'}</span>
+      </li>`).join('')}</ul></div>`).join('');
+}
+
+function renderPantry() {
+  const q = norm(state.search);
+  const list = q ? state.items.filter(i => norm(i.name).includes(q) || norm(i.category).includes(q)) : state.items;
+  const box = $('#pantrylist');
+  if (!state.items.length) {
+    box.innerHTML = `<div class="empty"><div class="big">🏠</div><b>Your pantry is empty</b><p>Start with a list of common household items, then edit it to match your home.</p><button class="btn" data-act="starter">Add common items</button><p></p><button class="btn ghost" data-act="new">Add my own</button></div>`;
+    return;
+  }
+  if (!list.length) { box.innerHTML = `<div class="empty"><p>No match. Try another word, or add it with the button below.</p></div>`; return; }
+  box.innerHTML = groupByCategory(list).map(([cat, arr]) => `
+    <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => `
+      <li class="row" data-id="${esc(it.id)}">
+        <button class="name" data-act="edit" style="padding-left:12px"><span class="n">${esc(it.name)}</span><span class="m">${esc([canon(it.store), it.note, it.lastBought ? 'Bought ' + ago(it.lastBought) : ''].filter(Boolean).join(' · '))}</span></button>
+        <span class="tag ${it.status}">${STATUS[it.status] || 'Stocked'}</span>
+      </li>`).join('')}</ul></div>`).join('');
+}
+
+function renderAuth() {
+  const a = $('#auth');
+  const logo = `<img src="icon-192.png" alt="">`;
+  const s = state.auth;
+  let html;
+  if (s === 'loading') html = `<div class="card">${logo}<p style="margin-top:16px">Loading…</p></div>`;
+  else if (s === 'out') html = `<div class="card">${logo}<h2>${esc(CFG.householdName || 'Home Supplies')}</h2><p>Sign in with your Google account to see your household's list.</p><button class="btn" data-act="signin">Sign in with Google</button></div>`;
+  else if (s === 'denied') html = `<div class="card">${logo}<h2>This account is not on the list</h2><p>${esc(state.user?.email || 'This account')} does not have access. Sign in with the Google account that was added when the app was set up.</p><button class="btn" data-act="signout">Use a different account</button></div>`;
+  else html = `<div class="card">${logo}<h2>Something went wrong</h2><p>${esc(state.errorText || 'The app could not start. Check your internet connection and try again.')}</p><button class="btn" data-act="reload">Try again</button></div>`;
+  a.innerHTML = html;
+}
+
+function render() {
+  const inApp = state.auth === 'in';
+  $('#auth').hidden = inApp;
+  $('#appui').hidden = !inApp;
+  if (!inApp) { renderAuth(); return; }
+  $('#acct').textContent = (state.user?.first || '?').slice(0, 1).toUpperCase();
+  renderSync();
+  renderShop();
+  renderPantry();
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  $('#view-shop').hidden = tab !== 'shop';
+  $('#view-pantry').hidden = tab !== 'pantry';
+  $('#fab').hidden = tab !== 'pantry';
+  document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  window.scrollTo(0, 0);
+}
+
+/* ============================ sheets ============================ */
+const dlg = $('#dlg');
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+function openItemSheet(id) {
+  const it = id ? byId(id) : null;
+  const isNew = !it;
+  let status = it ? it.status : 'ok';
+  let storeSel = canon(it ? it.store : state.storeFilter);
+  const storeChips = () => ['', ...knownStores()].map(s =>
+    `<button type="button" class="chip${norm(s) === norm(storeSel) ? ' on' : ''}" data-store="${esc(s)}">${esc(s || ANY)}</button>`).join('');
+  const cats = [...new Set([...CAT_ORDER, 'Other', ...state.items.map(i => i.category).filter(Boolean)])];
+  dlg.innerHTML = `
+  <form class="sheet" id="itemform" autocomplete="off">
+    <div class="sh-head"><h3>${isNew ? 'New item' : 'Edit item'}</h3><button type="button" class="x" data-act="close" aria-label="Close">✕</button></div>
+    <label>Name<input name="name" value="${esc(it?.name || '')}" maxlength="60" required></label>
+    <label style="margin-bottom:-4px">Status</label>
+    <div class="seg" role="group" aria-label="Status">${['ok', 'low', 'out'].map(s => `<button type="button" class="${s}${s === status ? ' on' : ''}" data-status="${s}">${STATUS[s]}</button>`).join('')}</div>
+    <p class="hint">${isNew ? 'Choose where it starts.' : 'Tap a status to update it right away.'}</p>
+    <label>Where to buy</label>
+    <div class="chipset" id="storeset">${storeChips()}</div>
+    <input name="newstore" placeholder="Another store? Type its name" maxlength="40">
+    <label>Aisle or category<input name="category" list="cats" value="${esc(it?.category || (isNew ? 'Pantry' : 'Other'))}" maxlength="40"></label>
+    <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <label>Note (brand, size)<input name="note" value="${esc(it?.note || '')}" maxlength="80"></label>
+    <div class="sh-actions">
+      ${isNew ? '' : '<button type="button" class="btn danger" data-act="delete">Delete</button>'}
+      <button class="btn" type="submit">${isNew ? 'Add item' : 'Save'}</button>
+    </div>
+  </form>`;
+  const form = $('#itemform', dlg);
+
+  function commit(newStatus) {
+    const name = form.name.value.trim().replace(/\s+/g, ' ');
+    if (!name) { form.name.focus(); return; }
+    if (state.items.some(i => i.id !== id && norm(i.name) === norm(name))) { toast(`${name} is already in your pantry`); return; }
+    const store = canon(form.newstore.value) || storeSel;
+    const fields = { name, category: form.category.value.trim() || 'Other', store, note: form.note.value.trim(), status: newStatus, ...stamp() };
+    if (isNew) save(uid(), { ...fields, createdAt: Date.now() });
+    else save(id, fields);
+    dlg.close();
+    if (isNew && newStatus !== 'ok') toast(`${name} added to the list`);
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); commit(status); });
+  form.addEventListener('click', e => {
+    const stb = e.target.closest('[data-store]');
+    if (stb) {
+      storeSel = stb.dataset.store;
+      form.newstore.value = '';
+      $('#storeset', dlg).innerHTML = storeChips();
+      return;
+    }
+    const sb = e.target.closest('[data-status]');
+    if (sb) {
+      status = sb.dataset.status;
+      if (!isNew) { commit(status); return; }
+      form.querySelectorAll('[data-status]').forEach(b => b.classList.toggle('on', b.dataset.status === status));
+      return;
+    }
+    const del = e.target.closest('[data-act="delete"]');
+    if (del) {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Tap again to delete'; return; }
+      try { const p = store.remove(id); if (p && p.catch) p.catch(() => {}); } catch {}
+      dlg.close(); toast(`${it.name} deleted`);
+    }
+  });
+  dlg.showModal();
+  if (isNew) form.name.focus();
+}
+
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+
+function openAccountSheet() {
+  const cloud = state.mode === 'cloud';
+  dlg.innerHTML = `
+  <div class="sheet">
+    <div class="sh-head"><h3>Settings</h3><button type="button" class="x" data-act="close" aria-label="Close">✕</button></div>
+    ${cloud
+      ? `<div class="kv"><b>Signed in as</b>${esc(state.user?.name || '')}<br><span style="color:var(--muted)">${esc(state.user?.email || '')}</span></div>`
+      : `<div class="kv"><b>Demo mode</b>Your list is saved on this device only. To share it between two phones, follow the steps in SETUP.md, then this app switches to shared mode automatically.</div>`}
+    <div class="sh-actions" style="flex-direction:column">
+      ${installEvt ? '<button class="btn" data-act="install">Install on this phone</button>' : ''}
+      ${cloud ? '<button class="btn ghost" data-act="signout">Sign out</button>' : '<button class="btn ghost" data-act="resetdemo">Clear demo data</button>'}
+    </div>
+  </div>`;
+  dlg.showModal();
+}
+
+/* ============================ events ============================ */
+document.addEventListener('click', async e => {
+  const t = $('#toast');
+  if (e.target.closest('#toast-act')) { const f = t._action; t._action = null; t.classList.remove('show'); batch = null; f && f(); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const row = el.closest('.row');
+  const id = row?.dataset.id;
+  switch (el.dataset.act) {
+    case 'tab': setTab(el.dataset.tab); break;
+    case 'mode': state.group = el.dataset.mode; savePref('group', state.group); renderShop(); break;
+    case 'filter': state.storeFilter = el.dataset.store; renderShop(); break;
+    case 'tick': if (row) { row.classList.add('leaving'); setTimeout(() => tick(id), 170); } break;
+    case 'edit': openItemSheet(id); break;
+    case 'new': openItemSheet(null); break;
+    case 'share': shareList(); break;
+    case 'starter': addStarter(); break;
+    case 'account': openAccountSheet(); break;
+    case 'close': dlg.close(); break;
+    case 'signin': try { await store.signIn(); } catch (err) { state.auth = 'error'; state.errorText = 'Sign-in failed: ' + (err.code || err.message) + '. If this keeps happening, check SETUP.md (authorised domains).'; render(); } break;
+    case 'signout': dlg.close(); state.user = null; await store.signOut(); break;
+    case 'install': if (installEvt) { installEvt.prompt(); installEvt = null; dlg.close(); } break;
+    case 'resetdemo': if (confirm('Delete all demo items on this device?')) { store.reset(); dlg.close(); } break;
+    case 'reload': location.reload(); break;
+  }
+});
+$('#addform').addEventListener('submit', e => { e.preventDefault(); const i = $('#addinput'); addFromBar(i.value); i.value = ''; });
+$('#search').addEventListener('input', e => { state.search = e.target.value; renderPantry(); });
+window.addEventListener('online', renderSync);
+window.addEventListener('offline', renderSync);
+
+/* ============================ boot ============================ */
+(async function boot() {
+  document.title = CFG.householdName || 'Home Supplies';
+  $('#title').textContent = CFG.householdName || 'Home Supplies';
+  render();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  const fb = CFG.firebase;
+  const configured = fb && fb.apiKey && fb.projectId;
+  try {
+    store = configured ? await makeCloudStore(fb) : makeLocalStore();
+  } catch (err) {
+    state.auth = 'error';
+    state.errorText = 'The sharing service could not load. You need an internet connection the first time you open the app.';
+    render(); return;
+  }
+  state.mode = store.mode;
+  store.onItems((items, meta) => { state.items = items; state.meta = meta; render(); });
+  store.onAuth((st, user, msg) => { state.auth = st; if (user) state.user = user; else if (st === 'denied') state.user = state.user; state.errorText = msg || ''; render(); });
+  store.start();
+  window.__hs = { state, store };   // handy for testing
+})();
+</script>
+</body>
+</html>
