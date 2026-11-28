@@ -123,6 +123,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .kv{margin:14px 0;font-size:15px}
 .kv b{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
 
+/* tidy up, groups, sub-items */
+.ptools{display:flex;gap:8px;align-items:center;margin:8px 0 16px}
+.ptools .search{margin:0;flex:1;width:auto;min-width:0}
+.ptools .btn{height:48px;padding:0 16px;flex:none}
+.btn.ghost.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+#tidyhint{margin:-6px 0 14px}
+#pantrylist .name{padding-left:12px}
+#pantrylist .grp .name{padding-left:4px}
+#pantrylist .row.child .name{padding-left:66px}
+#pantrylist .row.child{box-shadow:inset 3px 0 0 var(--line)}
+.caret{flex:none;width:44px;height:52px;border:0;background:none;display:grid;place-items:center;color:var(--muted);padding:0}
+.caret svg{transition:transform .15s}
+.caret[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.mini{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--brand);font-size:20px;line-height:1;font-weight:700}
+.rm{flex:none;height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--outbg);color:var(--out);font-weight:700;font-size:13px}
+.pre{color:var(--muted);font-weight:500}
+.seg2{grid-template-columns:repeat(2,1fr)}
+.seg button[data-kind].on{background:var(--okbg);border-color:var(--brand);color:var(--brand)}
+.sheet select{display:block;width:100%;height:48px;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
+
 /* auth screen */
 #auth{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px}
 #auth .card{max-width:380px}
@@ -168,7 +188,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       </section>
 
       <section id="view-pantry" hidden>
-        <input id="search" class="search" type="search" placeholder="Search your supplies" aria-label="Search your supplies">
+        <div class="ptools">
+          <input id="search" class="search" type="search" placeholder="Search your supplies" aria-label="Search your supplies">
+          <button class="btn ghost" id="tidybtn" data-act="tidy">Tidy up</button>
+        </div>
+        <p id="tidyhint" class="hint" hidden>Tap Remove on anything you do not use. You can Undo right after.</p>
         <div id="pantrylist"></div>
       </section>
     </main>
@@ -199,12 +223,18 @@ const STATUS = { ok: 'Stocked', low: 'Running low', out: 'Out' };
 const WEIGHT = { out: 0, low: 1, ok: 2 };
 const CAT_ORDER = ['Fridge & fresh', 'Pantry', 'Cleaning', 'Bathroom', 'Baby'];
 const STARTER = [
-  ['Fridge & fresh', ['Milk', 'Eggs', 'Butter', 'Cheese', 'Fruit', 'Vegetables', 'Bread']],
+  ['Fridge & fresh', ['Milk', 'Eggs', 'Butter', 'Cheese', 'Bread']],
   ['Pantry', ['Rice', 'Pasta', 'Cooking oil', 'Salt', 'Sugar', 'Flour', 'Coffee', 'Tea', 'Cereal']],
   ['Cleaning', ['Dish soap', 'Laundry detergent', 'All-purpose cleaner', 'Sponges', 'Trash bags', 'Paper towels']],
   ['Bathroom', ['Toilet paper', 'Hand soap', 'Shampoo', 'Body wash', 'Toothpaste']],
   ['Baby', ['Diapers', 'Wipes', 'Diaper cream']],
 ];
+// [aisle, group name, items inside the group]
+const STARTER_GROUPS = [
+  ['Fridge & fresh', 'Fruit', ['Oranges', 'Bananas', 'Mangoes', 'Apples']],
+  ['Fridge & fresh', 'Vegetables', ['Tomatoes', 'Onions', 'Kale', 'Spinach']],
+];
+const APP_VERSION = '2';
 
 function ago(ts) {
   if (!ts) return '';
@@ -226,9 +256,10 @@ const PREF_KEY = 'hs_prefs_v1';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } };
 const savePref = (k, v) => { try { const p = loadPrefs(); p[k] = v; localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {} };
 
+const rawStores = it => Array.isArray(it.stores) ? it.stores : (it.store ? [it.store] : []);   // older items have a single "store"
 function knownStores() {
   const seen = new Set(), out = [];
-  for (const s of [...CONFIG_STORES, ...state.items.map(i => i.store)]) {
+  for (const s of [...CONFIG_STORES, ...state.items.flatMap(rawStores)]) {
     const t = String(s || '').trim().replace(/\s+/g, ' ');
     if (t && !seen.has(norm(t))) { seen.add(norm(t)); out.push(t); }
   }
@@ -239,14 +270,32 @@ const canon = s => {
   if (!t) return '';
   return knownStores().find(k => norm(k) === norm(t)) || t;
 };
+const storesOf = it => {
+  const seen = new Set(), out = [];
+  for (const s of rawStores(it)) { const c = canon(s); if (c && !seen.has(norm(c))) { seen.add(norm(c)); out.push(c); } }
+  return out;
+};
+const storeFields = arr => ({ stores: arr, store: arr[0] || '' });   // "store" is kept for older copies of the app
+
+/* ---- groups (Fruit > Oranges) ---- */
+const isGroup = it => it.kind === 'group';
+const parentOf = it => { const p = it.parentId ? byId(it.parentId) : null; return p && isGroup(p) ? p : null; };
+const fullName = it => { const p = parentOf(it); return p ? `${p.name} › ${it.name}` : it.name; };
+const nameHtml = it => { const p = parentOf(it); return (p ? `<span class="pre">${esc(p.name)} › </span>` : '') + esc(it.name); };
 function groupItems(items, mode) {
   if (mode !== 'store') return groupByCategory(items);
   const order = knownStores();
   const m = new Map();
+  const sf = state.storeFilter;
   for (const it of items) {
-    const k = canon(it.store) || ANY;
-    if (!m.has(k)) m.set(k, []);
-    m.get(k).push(it);
+    const st = storesOf(it);
+    // An either-or item sits under each of its stores; when one store is selected, only under that one.
+    let keys = st.length ? st : [ANY];
+    if (sf && st.length) keys = st.filter(s => norm(s) === norm(sf));
+    for (const k of keys) {
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(it);
+    }
   }
   for (const arr of m.values())
     arr.sort((a, b) => catRank(a.category || 'Other') - catRank(b.category || 'Other') || (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name));
@@ -261,7 +310,8 @@ function groupByCategory(items) {
     if (!m.has(c)) m.set(c, []);
     m.get(c).push(it);
   }
-  for (const arr of m.values()) arr.sort((a, b) => (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name));
+  const w = it => isGroup(it) ? -1 : (WEIGHT[it.status] ?? 2);   // groups first, then out, low, stocked
+  for (const arr of m.values()) arr.sort((a, b) => (w(a) - w(b)) || a.name.localeCompare(b.name));
   return [...m.entries()].sort((a, b) => catRank(a[0]) - catRank(b[0]) || a[0].localeCompare(b[0]));
 }
 
@@ -272,7 +322,9 @@ const state = {
   group: loadPrefs().group === 'aisle' ? 'aisle' : 'store',   // how the shopping list is grouped
   storeFilter: '',                                           // '' = show every store
   search: '',
-  auth: 'loading',          // loading | out | denied | error | in
+  tidy: false,                                               // Pantry "Tidy up" mode (shows Remove buttons)
+  closed: loadPrefs().closed || {},                          // groups collapsed in the Pantry, by id
+  auth: 'loading',         // loading | out | denied | error | in
   user: null,               // {name, first, email}
   meta: { pending: false, fromCache: false },
   mode: 'local',            // local (demo) | cloud
@@ -405,23 +457,53 @@ function addFromBar(raw) {
   const name = raw.trim().replace(/\s+/g, ' ');
   if (!name) return;
   const ex = state.items.find(i => norm(i.name) === norm(name));
+  if (ex && isGroup(ex)) { toast(`${ex.name} is a group. In the Pantry, tap ＋ on it to add items.`); return; }
   if (ex) {
     if (ex.status === 'ok') { save(ex.id, { status: 'out', ...stamp() }); toast(`${ex.name} added to the list`); }
     else toast(`${ex.name} is already on the list`);
     return;
   }
   const id = uid(), now = Date.now();
-  save(id, { name, category: 'Other', store: state.storeFilter || '', status: 'out', note: '', createdAt: now, updatedAt: now, updatedBy: me() });
+  save(id, { name, kind: 'item', parentId: '', category: 'Other', ...storeFields(state.storeFilter ? [canon(state.storeFilter)] : []), status: 'out', note: '', createdAt: now, updatedAt: now, updatedBy: me() });
   toast(`${name} added to the list`, 'Set store', () => openItemSheet(id));
 }
 
 function addStarter() {
   const have = new Set(state.items.map(i => norm(i.name)));
   const now = Date.now();
+  const base = { kind: 'item', parentId: '', status: 'ok', note: '', ...storeFields([]), createdAt: now, updatedAt: now, updatedBy: me() };
   for (const [category, names] of STARTER)
     for (const name of names)
-      if (!have.has(norm(name))) save(uid(), { name, category, status: 'ok', note: '', createdAt: now, updatedAt: now, updatedBy: me() });
-  toast('Common items added. Edit or delete anything you do not use.');
+      if (!have.has(norm(name))) save(uid(), { ...base, name, category });
+  for (const [category, gname, kids] of STARTER_GROUPS) {
+    const ex = state.items.find(i => norm(i.name) === norm(gname));
+    if (ex && !isGroup(ex)) continue;      // you already have a plain "Fruit" item: open it and choose Group to convert it
+    let gid = ex?.id;
+    if (!gid) { gid = uid(); save(gid, { ...base, kind: 'group', name: gname, category }); }
+    for (const name of kids) if (!have.has(norm(name))) save(uid(), { ...base, name, category, parentId: gid });
+  }
+  toast('Common items added. Use Tidy up to remove anything you do not use.');
+}
+
+// Removing is always undoable. Removing a group keeps its items (they just leave the group).
+let rmBatch = null;
+function removeItem(id) {
+  const it = byId(id);
+  if (!it) return;
+  const snap = { ...it }; delete snap.id;
+  const kids = isGroup(it) ? state.items.filter(c => c.parentId === id) : [];
+  for (const k of kids) save(k.id, { parentId: '', ...stamp() });
+  try {
+    const p = store.remove(id);
+    if (p && p.catch) p.catch(() => toast('Could not remove that. Check your connection and try again.'));
+  } catch { toast('Could not remove that. Try again.'); return; }
+  if (!rmBatch || Date.now() - rmBatch.t > 6000) rmBatch = { t: 0, undos: [], msgs: [] };
+  const b = rmBatch;
+  b.t = Date.now();
+  b.undos.push(() => { save(id, snap); for (const k of kids) save(k.id, { parentId: id }); });
+  b.msgs.push(isGroup(it) ? `${it.name} group removed${kids.length ? ` (its ${kids.length} item${kids.length > 1 ? 's' : ''} kept)` : ''}` : `${it.name} removed`);
+  const n = b.undos.length;
+  toast(n === 1 ? b.msgs[0] : `${n} items removed`, 'Undo', () => { for (const u of [...b.undos].reverse()) u(); rmBatch = null; });
 }
 
 async function shareList() {
@@ -430,7 +512,10 @@ async function shareList() {
   const lines = [state.storeFilter ? `Shopping list · ${state.storeFilter}` : 'Shopping list'];
   for (const [cat, arr] of groupItems(need, state.group)) {
     lines.push('', cat);
-    for (const i of arr) lines.push(`• ${i.name}${i.status === 'low' ? ' (running low)' : ''}${i.note ? ' – ' + i.note : ''}`);
+    for (const i of arr) {
+      const others = state.group === 'store' ? storesOf(i).filter(s => norm(s) !== norm(cat)) : [];
+      lines.push(`• ${fullName(i)}${i.status === 'low' ? ' (running low)' : ''}${others.length ? ' (or ' + others.join(' or ') + ')' : ''}${i.note ? ' – ' + i.note : ''}`);
+    }
   }
   const text = lines.join('\n');
   try {
@@ -450,11 +535,15 @@ function renderSync() {
   else tx.textContent = 'Synced with your household';
 }
 
-function metaLine(it, withWho) {
+function metaLine(it, withWho, key) {
   const bits = [];
-  // when grouped by store show the aisle (handy for walking the shop); when grouped by aisle show the store
-  const hint = state.group === 'store' ? it.category : canon(it.store);
-  if (hint && hint !== 'Other') bits.push(hint);
+  const st = storesOf(it);
+  if (state.group === 'store') {
+    // under a store heading: show the aisle, plus the other store(s) it could be bought at
+    if (it.category && it.category !== 'Other') bits.push(it.category);
+    const others = st.filter(s => norm(s) !== norm(key));
+    if (st.length > 1 && others.length) bits.push('or ' + others.join(' or '));
+  } else if (st.length) bits.push(st.join(' or '));   // under an aisle heading: show the store(s)
   if (it.note) bits.push(it.note);
   if (withWho && it.updatedAt) bits.push(`${it.updatedBy && it.updatedBy !== me() ? it.updatedBy + ' · ' : ''}${ago(it.updatedAt)}`);
   return bits.join(' · ');
@@ -463,9 +552,9 @@ function metaLine(it, withWho) {
 // Items to show on the shopping list, honouring the store filter.
 // Items with no store set can be bought anywhere, so they stay visible under every store.
 function visibleNeed() {
-  const need = state.items.filter(i => i.status !== 'ok');
+  const need = state.items.filter(i => !isGroup(i) && i.status !== 'ok');
   const sf = state.storeFilter;
-  return sf ? need.filter(i => !canon(i.store) || norm(canon(i.store)) === norm(sf)) : need;
+  return sf ? need.filter(i => { const st = storesOf(i); return !st.length || st.some(s => norm(s) === norm(sf)); }) : need;
 }
 
 function renderChips(need) {
@@ -474,14 +563,14 @@ function renderChips(need) {
   const box = $('#storechips');
   box.hidden = !stores.length;
   if (!stores.length) return;
-  const count = s => need.filter(i => norm(canon(i.store)) === norm(s)).length;
+  const count = s => need.filter(i => storesOf(i).some(x => norm(x) === norm(s))).length;
   box.innerHTML =
     `<button class="chip${state.storeFilter ? '' : ' on'}" data-act="filter" data-store="">All <small>${need.length}</small></button>` +
     stores.map(s => `<button class="chip${norm(s) === norm(state.storeFilter) ? ' on' : ''}" data-act="filter" data-store="${esc(s)}">${esc(s)} <small>${count(s)}</small></button>`).join('');
 }
 
 function renderShop() {
-  const need = state.items.filter(i => i.status !== 'ok');
+  const need = state.items.filter(i => !isGroup(i) && i.status !== 'ok');
   const shown = visibleNeed();
   renderChips(need);
   document.querySelectorAll('.modes [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.group));
@@ -489,7 +578,7 @@ function renderShop() {
   $('#sharebtn').hidden = !shown.length;
   const badge = $('#badge');
   badge.hidden = !need.length; badge.textContent = need.length;
-  $('#names').innerHTML = state.items.map(i => `<option value="${esc(i.name)}">`).join('');
+  $('#names').innerHTML = state.items.filter(i => !isGroup(i)).map(i =>`<option value="${esc(i.name)}">`).join('');
 
   const box = $('#shoplist');
   if (!state.items.length) {
@@ -505,27 +594,53 @@ function renderShop() {
   box.innerHTML = groupItems(shown, state.group).map(([cat, arr]) => `
     <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => `
       <li class="row" data-id="${esc(it.id)}">
-        <button class="check" data-act="tick" aria-label="Bought ${esc(it.name)}"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
-        <button class="name" data-act="edit"><span class="n">${esc(it.name)}</span><span class="m">${esc(metaLine(it, true))}</span></button>
+        <button class="check" data-act="tick" aria-label="Bought ${esc(fullName(it))}"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+        <button class="name" data-act="edit"><span class="n">${nameHtml(it)}</span><span class="m">${esc(metaLine(it, true, cat))}</span></button>
         <span class="tag ${it.status}">${it.status === 'out' ? 'Out' : 'Low'}</span>
       </li>`).join('')}</ul></div>`).join('');
 }
 
 function renderPantry() {
   const q = norm(state.search);
-  const list = q ? state.items.filter(i => norm(i.name).includes(q) || norm(i.category).includes(q)) : state.items;
   const box = $('#pantrylist');
+  $('#tidybtn').textContent = state.tidy ? 'Done' : 'Tidy up';
+  $('#tidybtn').classList.toggle('on', state.tidy);
+  $('#tidyhint').hidden = !state.tidy;
+
+  const sortKids = (a, b) => (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name);
+  const rm = it => `<button class="rm" data-act="remove" aria-label="Remove ${esc(it.name)}">Remove</button>`;
+  const itemRow = (it, child, prefix) => `
+      <li class="row${child ? ' child' : ''}" data-id="${esc(it.id)}">
+        <button class="name" data-act="edit"><span class="n">${prefix ? nameHtml(it) : esc(it.name)}</span><span class="m">${esc([storesOf(it).join(' or '), it.note, it.lastBought ? 'Bought ' + ago(it.lastBought) : ''].filter(Boolean).join(' · '))}</span></button>
+        ${state.tidy ? rm(it) : `<span class="tag ${it.status}">${STATUS[it.status] || 'Stocked'}</span>`}
+      </li>`;
+  const groupRows = g => {
+    const kids = state.items.filter(c => c.parentId === g.id && !isGroup(c)).sort(sortKids);
+    const open = !state.closed[g.id];
+    const need = kids.filter(k => k.status !== 'ok').length;
+    const meta = `${kids.length} ${kids.length === 1 ? 'item' : 'items'}${need ? ' · ' + need + ' to buy' : ''}`;
+    return `
+      <li class="row grp" data-id="${esc(g.id)}">
+        <button class="caret" data-act="toggle" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Expand'} ${esc(g.name)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button class="name" data-act="edit"><span class="n">${esc(g.name)}</span><span class="m">${esc(meta)}</span></button>
+        ${state.tidy ? rm(g) : `<button class="mini" data-act="addchild" aria-label="Add an item to ${esc(g.name)}">＋</button>`}
+      </li>${open ? kids.map(k => itemRow(k, true, false)).join('') : ''}`;
+  };
+
+  // Searching shows a flat list of matches (with their group named); otherwise groups hold their items.
+  const list = q
+    ? state.items.filter(i => isGroup(i)
+        ? (norm(i.name).includes(q) && !state.items.some(c => c.parentId === i.id))
+        : (norm(i.name).includes(q) || norm(i.category).includes(q) || norm(parentOf(i)?.name).includes(q)))
+    : state.items.filter(i => !parentOf(i));
+
   if (!state.items.length) {
     box.innerHTML = `<div class="empty"><div class="big">🏠</div><b>Your pantry is empty</b><p>Start with a list of common household items, then edit it to match your home.</p><button class="btn" data-act="starter">Add common items</button><p></p><button class="btn ghost" data-act="new">Add my own</button></div>`;
     return;
   }
   if (!list.length) { box.innerHTML = `<div class="empty"><p>No match. Try another word, or add it with the button below.</p></div>`; return; }
   box.innerHTML = groupByCategory(list).map(([cat, arr]) => `
-    <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => `
-      <li class="row" data-id="${esc(it.id)}">
-        <button class="name" data-act="edit" style="padding-left:12px"><span class="n">${esc(it.name)}</span><span class="m">${esc([canon(it.store), it.note, it.lastBought ? 'Bought ' + ago(it.lastBought) : ''].filter(Boolean).join(' · '))}</span></button>
-        <span class="tag ${it.status}">${STATUS[it.status] || 'Stocked'}</span>
-      </li>`).join('')}</ul></div>`).join('');
+    <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => isGroup(it) ? groupRows(it) : itemRow(it, false, !!q)).join('')}</ul></div>`).join('');
 }
 
 function renderAuth() {
@@ -553,6 +668,7 @@ function render() {
 
 function setTab(tab) {
   state.tab = tab;
+  if (tab !== 'pantry' && state.tidy) { state.tidy = false; renderPantry(); }
   $('#view-shop').hidden = tab !== 'shop';
   $('#view-pantry').hidden = tab !== 'pantry';
   $('#fab').hidden = tab !== 'pantry';
@@ -564,52 +680,110 @@ function setTab(tab) {
 const dlg = $('#dlg');
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
-function openItemSheet(id) {
+function openItemSheet(id, preset = {}) {
   const it = id ? byId(id) : null;
   const isNew = !it;
+  let kind = it ? (isGroup(it) ? 'group' : 'item') : (preset.kind || 'item');
   let status = it ? it.status : 'ok';
-  let storeSel = canon(it ? it.store : state.storeFilter);
-  const storeChips = () => ['', ...knownStores()].map(s =>
-    `<button type="button" class="chip${norm(s) === norm(storeSel) ? ' on' : ''}" data-store="${esc(s)}">${esc(s || ANY)}</button>`).join('');
+  let storeSel = it ? storesOf(it) : (preset.stores || (state.storeFilter ? [canon(state.storeFilter)] : []));
+  const parentId = it ? (parentOf(it)?.id || '') : (preset.parentId || '');
+  const groups = state.items.filter(g => isGroup(g) && g.id !== id).sort((a, b) => a.name.localeCompare(b.name));
+  const hasKids = !!it && state.items.some(c => c.parentId === id);   // a group with items inside stays a group
+  const startCat = it?.category || byId(parentId)?.category || (isNew ? 'Pantry' : 'Other');
+  let catTouched = !!it;
   const cats = [...new Set([...CAT_ORDER, 'Other', ...state.items.map(i => i.category).filter(Boolean)])];
+  const has = s => storeSel.some(x => norm(x) === norm(s));
+  const storeChips = () =>
+    `<button type="button" class="chip${storeSel.length ? '' : ' on'}" data-store="">${ANY}</button>` +
+    knownStores().map(s => `<button type="button" class="chip${has(s) ? ' on' : ''}" data-store="${esc(s)}">${esc(s)}</button>`).join('');
+  const storeHint = () => storeSel.length === 0 ? 'Shows under every store.'
+    : storeSel.length === 1 ? `Only at ${storeSel[0]}.`
+    : `Either ${storeSel.slice(0, -1).join(', ')} or ${storeSel[storeSel.length - 1]}. It shows under each of them, and ticking it once clears it everywhere.`;
+
   dlg.innerHTML = `
   <form class="sheet" id="itemform" autocomplete="off">
-    <div class="sh-head"><h3>${isNew ? 'New item' : 'Edit item'}</h3><button type="button" class="x" data-act="close" aria-label="Close">✕</button></div>
+    <div class="sh-head"><h3 id="shtitle"></h3><button type="button" class="x" data-act="close" aria-label="Close">✕</button></div>
     <label>Name<input name="name" value="${esc(it?.name || '')}" maxlength="60" required></label>
-    <label style="margin-bottom:-4px">Status</label>
-    <div class="seg" role="group" aria-label="Status">${['ok', 'low', 'out'].map(s => `<button type="button" class="${s}${s === status ? ' on' : ''}" data-status="${s}">${STATUS[s]}</button>`).join('')}</div>
-    <p class="hint">${isNew ? 'Choose where it starts.' : 'Tap a status to update it right away.'}</p>
-    <label>Where to buy</label>
-    <div class="chipset" id="storeset">${storeChips()}</div>
-    <input name="newstore" placeholder="Another store? Type its name" maxlength="40">
-    <label>Aisle or category<input name="category" list="cats" value="${esc(it?.category || (isNew ? 'Pantry' : 'Other'))}" maxlength="40"></label>
+    ${hasKids ? '' : `<div class="seg seg2" role="group" aria-label="Type" style="margin-top:14px"><button type="button" data-kind="item">Item</button><button type="button" data-kind="group">Group</button></div>`}
+    <p class="hint" id="kindhint"></p>
+    <div data-for="item">
+      <label style="margin-bottom:-4px">Status</label>
+      <div class="seg" role="group" aria-label="Status">${['ok', 'low', 'out'].map(s => `<button type="button" class="${s}${s === status ? ' on' : ''}" data-status="${s}">${STATUS[s]}</button>`).join('')}</div>
+      <p class="hint">${isNew ? 'Choose where it starts.' : 'Tap a status to update it right away.'}</p>
+      ${groups.length ? `<label>Group (optional)<select name="parent"><option value="">None</option>${groups.map(g => `<option value="${esc(g.id)}"${g.id === parentId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>` : ''}
+      <label>Where to buy</label>
+      <div class="chipset" id="storeset">${storeChips()}</div>
+      <p class="hint" id="storehint">${esc(storeHint())}</p>
+      <input name="newstore" placeholder="Another store? Type its name" maxlength="40" style="margin-top:10px">
+    </div>
+    <label>Aisle or category<input name="category" list="cats" value="${esc(startCat)}" maxlength="40"></label>
     <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-    <label>Note (brand, size)<input name="note" value="${esc(it?.note || '')}" maxlength="80"></label>
+    <div data-for="item"><label>Note (brand, size)<input name="note" value="${esc(it?.note || '')}" maxlength="80"></label></div>
     <div class="sh-actions">
       ${isNew ? '' : '<button type="button" class="btn danger" data-act="delete">Delete</button>'}
-      <button class="btn" type="submit">${isNew ? 'Add item' : 'Save'}</button>
+      <button class="btn" type="submit" id="submitbtn">Save</button>
     </div>
   </form>`;
   const form = $('#itemform', dlg);
+
+  function applyKind() {
+    const g = kind === 'group';
+    form.querySelectorAll('[data-for="item"]').forEach(e => { e.hidden = g; });
+    form.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+    $('#shtitle', dlg).textContent = (isNew ? 'New ' : 'Edit ') + (g ? 'group' : 'item');
+    $('#kindhint', dlg).textContent = hasKids
+      ? 'A group heading that holds items. Move or remove its items to change this.'
+      : g ? 'A heading that holds items, like Fruit or Vegetables. Only its items go on the shopping list.'
+          : (groups.length ? '' : 'Tip: make a Group such as Fruit, then put items like Oranges inside it.');
+    $('#submitbtn', dlg).textContent = isNew ? (g ? 'Add group' : 'Add item') : 'Save';
+    const d = form.querySelector('[data-act="delete"]');
+    if (d && !d.dataset.sure) d.textContent = isGroup(it) ? 'Delete group' : 'Delete';
+  }
+  applyKind();
 
   function commit(newStatus) {
     const name = form.name.value.trim().replace(/\s+/g, ' ');
     if (!name) { form.name.focus(); return; }
     if (state.items.some(i => i.id !== id && norm(i.name) === norm(name))) { toast(`${name} is already in your pantry`); return; }
-    const store = canon(form.newstore.value) || storeSel;
-    const fields = { name, category: form.category.value.trim() || 'Other', store, note: form.note.value.trim(), status: newStatus, ...stamp() };
+    const category = form.category.value.trim() || 'Other';
+    let fields;
+    if (kind === 'group') {
+      fields = { name, kind: 'group', category, status: 'ok', parentId: '', note: '', ...storeFields([]), ...stamp() };
+    } else {
+      const extra = canon(form.newstore.value);
+      const stores = [...storeSel];
+      if (extra && !stores.some(s => norm(s) === norm(extra))) stores.push(extra);
+      const parentSel = form.elements.parent ? form.elements.parent.value : '';
+      fields = { name, kind: 'item', category, status: newStatus, parentId: parentSel, note: form.note.value.trim(), ...storeFields(stores), ...stamp() };
+    }
     if (isNew) save(uid(), { ...fields, createdAt: Date.now() });
     else save(id, fields);
     dlg.close();
-    if (isNew && newStatus !== 'ok') toast(`${name} added to the list`);
+    if (isNew && kind === 'group') toast(`${name} group created. Tap ＋ on it to add items.`);
+    else if (isNew && newStatus !== 'ok') toast(`${name} added to the list`);
   }
+
   form.addEventListener('submit', e => { e.preventDefault(); commit(status); });
+  form.category.addEventListener('input', () => { catTouched = true; });
+  form.addEventListener('change', e => {
+    if (e.target.name === 'parent' && !catTouched) {
+      const g = byId(e.target.value);
+      if (g?.category) form.category.value = g.category;
+    }
+  });
   form.addEventListener('click', e => {
+    const kb = e.target.closest('[data-kind]');
+    if (kb) { kind = kb.dataset.kind; applyKind(); return; }
     const stb = e.target.closest('[data-store]');
     if (stb) {
-      storeSel = stb.dataset.store;
-      form.newstore.value = '';
+      const s = stb.dataset.store;
+      if (!s) storeSel = [];
+      else {
+        const i = storeSel.findIndex(x => norm(x) === norm(s));
+        if (i >= 0) storeSel.splice(i, 1); else storeSel.push(s);
+      }
       $('#storeset', dlg).innerHTML = storeChips();
+      $('#storehint', dlg).textContent = storeHint();
       return;
     }
     const sb = e.target.closest('[data-status]');
@@ -621,9 +795,9 @@ function openItemSheet(id) {
     }
     const del = e.target.closest('[data-act="delete"]');
     if (del) {
-      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Tap again to delete'; return; }
-      try { const p = store.remove(id); if (p && p.catch) p.catch(() => {}); } catch {}
-      dlg.close(); toast(`${it.name} deleted`);
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = isGroup(it) ? 'Tap again to delete group' : 'Tap again to delete'; return; }
+      dlg.close();
+      removeItem(id);
     }
   });
   dlg.showModal();
@@ -641,6 +815,7 @@ function openAccountSheet() {
     ${cloud
       ? `<div class="kv"><b>Signed in as</b>${esc(state.user?.name || '')}<br><span style="color:var(--muted)">${esc(state.user?.email || '')}</span></div>`
       : `<div class="kv"><b>Demo mode</b>Your list is saved on this device only. To share it between two phones, follow the steps in SETUP.md, then this app switches to shared mode automatically.</div>`}
+    <div class="kv"><b>App version</b>${APP_VERSION} · groups, tidy up and either-store</div>
     <div class="sh-actions" style="flex-direction:column">
       ${installEvt ? '<button class="btn" data-act="install">Install on this phone</button>' : ''}
       ${cloud ? '<button class="btn ghost" data-act="signout">Sign out</button>' : '<button class="btn ghost" data-act="resetdemo">Clear demo data</button>'}
@@ -661,7 +836,17 @@ document.addEventListener('click', async e => {
     case 'tab': setTab(el.dataset.tab); break;
     case 'mode': state.group = el.dataset.mode; savePref('group', state.group); renderShop(); break;
     case 'filter': state.storeFilter = el.dataset.store; renderShop(); break;
-    case 'tick': if (row) { row.classList.add('leaving'); setTimeout(() => tick(id), 170); } break;
+    case 'tick':
+      if (id) {
+        // an either-store item can appear under two stores: animate every copy, tick once
+        document.querySelectorAll('#shoplist .row').forEach(r => { if (r.dataset.id === id) r.classList.add('leaving'); });
+        setTimeout(() => tick(id), 170);
+      }
+      break;
+    case 'tidy': state.tidy = !state.tidy; renderPantry(); break;
+    case 'remove': if (id) removeItem(id); break;
+    case 'toggle': if (id) { if (state.closed[id]) delete state.closed[id]; else state.closed[id] = true; savePref('closed', state.closed); renderPantry(); } break;
+    case 'addchild': if (id) openItemSheet(null, { parentId: id }); break;
     case 'edit': openItemSheet(id); break;
     case 'new': openItemSheet(null); break;
     case 'share': shareList(); break;

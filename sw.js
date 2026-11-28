@@ -1,7 +1,7 @@
 // Service worker: lets the app open instantly and work offline.
 // Strategy: answer from the cache right away, refresh the cache in the background,
 // so a new version of the app appears the next time it is opened.
-const CACHE = 'home-supplies-v1';
+const CACHE = 'home-supplies-v2';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
