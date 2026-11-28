@@ -14,11 +14,11 @@ window.APP_CONFIG = {
   stores: ["PriceSmart", "La Montana", "Exito"],
 
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+    apiKey: "AIzaSyDL8LuPx_PAFj0tG6b8UoVq6ecCueuGQg8",
+    authDomain: "household-inventory-3323d.firebaseapp.com",
+    projectId: "household-inventory-3323d",
+    storageBucket: "household-inventory-3323d.firebasestorage.app",
+    messagingSenderId: "1040732037041",
+    appId: "1:1040732037041:web:d79c894d84502703eea790"
   }
 };
