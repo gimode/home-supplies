@@ -16,6 +16,7 @@
   --ok:#2f7d5b; --low:#a8670f; --out:#c0392b;
   --okbg:#e3f1e9; --lowbg:#fbefd5; --outbg:#fbe3df;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);
+  --on:#ffffff;   /* icon colour on a filled status button */
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -24,6 +25,7 @@
     --ok:#4fb58a; --low:#e0a93b; --out:#ee7a6c;
     --okbg:#1a2e25; --lowbg:#352b13; --outbg:#3a201c;
     --shadow:none;
+    --on:#0d1411;
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -95,12 +97,11 @@ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .tabs button{flex:1;height:60px;border:0;background:none;color:var(--muted);font-weight:650;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
 .tabs button[aria-selected="true"]{color:var(--brand)}
 .badge{min-width:22px;height:22px;border-radius:11px;background:var(--out);color:#fff;font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
-.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--brand);color:var(--brand-ink);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 
 /* toast */
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:9;background:#222a27;color:#fff;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:16px;width:max-content;max-width:min(92vw,520px);transition:.2s}
-#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-#toast button{background:none;border:0;color:#8fe0bb;font-weight:700;padding:4px 0}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:none}   /* taps pass through to the rows underneath */
+#toast button{background:none;border:0;color:#8fe0bb;font-weight:700;padding:4px 0;pointer-events:auto}
 
 /* sheets */
 dialog{border:0;padding:0;width:100%;max-width:640px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--card);color:var(--ink);max-height:92dvh;overflow:auto}
@@ -128,7 +129,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .ptools .search{margin:0;flex:1;width:auto;min-width:0}
 .ptools .btn{height:48px;padding:0 16px;flex:none}
 .btn.ghost.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
-#tidyhint{margin:-6px 0 14px}
+.ptools2{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:-8px 0 14px}
+.ptools2 .hint{margin:12px 0 0;flex:1}
+.li{width:13px;height:13px;vertical-align:-2px}
+.ptools2 .link{flex:none;padding:10px 0 10px 8px}
+/* one-tap status control on each Pantry row */
+.st{flex:none;display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--bg)}
+.st button{position:relative;width:36px;height:34px;border:0;border-radius:999px;background:none;color:var(--muted);display:grid;place-items:center;padding:0;transition:background .12s,color .12s}
+.st button::after{content:"";position:absolute;inset:-8px 0}   /* taller touch area than it looks */
+.st svg{width:16px;height:16px;display:block}
+.st button[aria-pressed="true"]{color:var(--on)}
+.st button.ok[aria-pressed="true"]{background:var(--ok)}
+.st button.low[aria-pressed="true"]{background:var(--low)}
+.st button.out[aria-pressed="true"]{background:var(--out)}
+.st button:active{transform:scale(.92)}
+#pantrylist .name .n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #pantrylist .name{padding-left:12px}
 #pantrylist .grp .name{padding-left:4px}
 #pantrylist .row.child .name{padding-left:66px}
@@ -190,15 +205,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <section id="view-pantry" hidden>
         <div class="ptools">
           <input id="search" class="search" type="search" placeholder="Search your supplies" aria-label="Search your supplies">
-          <button class="btn ghost" id="tidybtn" data-act="tidy">Tidy up</button>
+          <button class="btn" id="addbtn" data-act="new" aria-label="Add an item">＋ Add</button>
         </div>
-        <p id="tidyhint" class="hint" hidden>Tap Remove on anything you do not use. You can Undo right after.</p>
+        <div class="ptools2">
+          <p id="legend" class="hint">Tap <svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> stocked, <svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"/></svg> low or <svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg> out. Tap a name to edit.</p>
+          <p id="tidyhint" class="hint" hidden>Tap Remove on anything you do not use. You can Undo right after.</p>
+          <button class="link" id="tidybtn" data-act="tidy">Tidy up</button>
+        </div>
         <div id="pantrylist"></div>
       </section>
     </main>
   </div>
 
-  <button class="fab" id="fab" data-act="new" hidden>＋ Add item</button>
 
   <nav class="tabs" aria-label="Main">
     <div class="in" role="tablist">
@@ -234,7 +252,7 @@ const STARTER_GROUPS = [
   ['Fridge & fresh', 'Fruit', ['Oranges', 'Bananas', 'Mangoes', 'Apples']],
   ['Fridge & fresh', 'Vegetables', ['Tomatoes', 'Onions', 'Kale', 'Spinach']],
 ];
-const APP_VERSION = '2';
+const APP_VERSION = '3';
 
 function ago(ts) {
   if (!ts) return '';
@@ -303,14 +321,15 @@ function groupItems(items, mode) {
   return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
 }
 
-function groupByCategory(items) {
+// byStatus: shopping list puts "out" first. The Pantry sorts by name only, so a row never jumps when you change its status.
+function groupByCategory(items, byStatus = true) {
   const m = new Map();
   for (const it of items) {
     const c = (it.category || 'Other').trim() || 'Other';
     if (!m.has(c)) m.set(c, []);
     m.get(c).push(it);
   }
-  const w = it => isGroup(it) ? -1 : (WEIGHT[it.status] ?? 2);   // groups first, then out, low, stocked
+  const w = it => isGroup(it) ? -1 : (byStatus ? (WEIGHT[it.status] ?? 2) : 0);   // groups first, then (optionally) out, low, stocked
   for (const arr of m.values()) arr.sort((a, b) => (w(a) - w(b)) || a.name.localeCompare(b.name));
   return [...m.entries()].sort((a, b) => catRank(a[0]) - catRank(b[0]) || a[0].localeCompare(b[0]));
 }
@@ -600,19 +619,33 @@ function renderShop() {
       </li>`).join('')}</ul></div>`).join('');
 }
 
+// Stocked / Running low / Out as three one-tap buttons, so status can be changed while scrolling.
+const SEG_ICONS = {
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  low: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"/>',
+  out: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+};
+function statusSeg(it) {
+  const cur = STATUS[it.status] ? it.status : 'ok';
+  return `<div class="st" role="group" aria-label="Status of ${esc(it.name)}">` + ['ok', 'low', 'out'].map(s =>
+    `<button type="button" class="${s}" data-act="set" data-to="${s}" aria-pressed="${s === cur}" aria-label="${STATUS[s]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SEG_ICONS[s]}</svg></button>`
+  ).join('') + '</div>';
+}
+
 function renderPantry() {
   const q = norm(state.search);
   const box = $('#pantrylist');
   $('#tidybtn').textContent = state.tidy ? 'Done' : 'Tidy up';
   $('#tidybtn').classList.toggle('on', state.tidy);
   $('#tidyhint').hidden = !state.tidy;
+  $('#legend').hidden = state.tidy;
 
-  const sortKids = (a, b) => (WEIGHT[a.status] - WEIGHT[b.status]) || a.name.localeCompare(b.name);
+  const sortKids = (a, b) => a.name.localeCompare(b.name);
   const rm = it => `<button class="rm" data-act="remove" aria-label="Remove ${esc(it.name)}">Remove</button>`;
   const itemRow = (it, child, prefix) => `
       <li class="row${child ? ' child' : ''}" data-id="${esc(it.id)}">
         <button class="name" data-act="edit"><span class="n">${prefix ? nameHtml(it) : esc(it.name)}</span><span class="m">${esc([storesOf(it).join(' or '), it.note, it.lastBought ? 'Bought ' + ago(it.lastBought) : ''].filter(Boolean).join(' · '))}</span></button>
-        ${state.tidy ? rm(it) : `<span class="tag ${it.status}">${STATUS[it.status] || 'Stocked'}</span>`}
+        ${state.tidy ? rm(it) : statusSeg(it)}
       </li>`;
   const groupRows = g => {
     const kids = state.items.filter(c => c.parentId === g.id && !isGroup(c)).sort(sortKids);
@@ -639,7 +672,7 @@ function renderPantry() {
     return;
   }
   if (!list.length) { box.innerHTML = `<div class="empty"><p>No match. Try another word, or add it with the button below.</p></div>`; return; }
-  box.innerHTML = groupByCategory(list).map(([cat, arr]) => `
+  box.innerHTML = groupByCategory(list, false).map(([cat, arr]) => `
     <div class="group"><h3>${esc(cat)}</h3><ul class="rows">${arr.map(it => isGroup(it) ? groupRows(it) : itemRow(it, false, !!q)).join('')}</ul></div>`).join('');
 }
 
@@ -671,7 +704,6 @@ function setTab(tab) {
   if (tab !== 'pantry' && state.tidy) { state.tidy = false; renderPantry(); }
   $('#view-shop').hidden = tab !== 'shop';
   $('#view-pantry').hidden = tab !== 'pantry';
-  $('#fab').hidden = tab !== 'pantry';
   document.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   window.scrollTo(0, 0);
 }
@@ -815,7 +847,7 @@ function openAccountSheet() {
     ${cloud
       ? `<div class="kv"><b>Signed in as</b>${esc(state.user?.name || '')}<br><span style="color:var(--muted)">${esc(state.user?.email || '')}</span></div>`
       : `<div class="kv"><b>Demo mode</b>Your list is saved on this device only. To share it between two phones, follow the steps in SETUP.md, then this app switches to shared mode automatically.</div>`}
-    <div class="kv"><b>App version</b>${APP_VERSION} · groups, tidy up and either-store</div>
+    <div class="kv"><b>App version</b>${APP_VERSION} · quick status buttons</div>
     <div class="sh-actions" style="flex-direction:column">
       ${installEvt ? '<button class="btn" data-act="install">Install on this phone</button>' : ''}
       ${cloud ? '<button class="btn ghost" data-act="signout">Sign out</button>' : '<button class="btn ghost" data-act="resetdemo">Clear demo data</button>'}
@@ -843,6 +875,12 @@ document.addEventListener('click', async e => {
         setTimeout(() => tick(id), 170);
       }
       break;
+    case 'set': {
+      // Quick status change from a Pantry row. Not a purchase, so nothing is added to the buy history.
+      const it = id && byId(id);
+      if (it && it.status !== el.dataset.to) save(id, { status: el.dataset.to, ...stamp() });
+      break;
+    }
     case 'tidy': state.tidy = !state.tidy; renderPantry(); break;
     case 'remove': if (id) removeItem(id); break;
     case 'toggle': if (id) { if (state.closed[id]) delete state.closed[id]; else state.closed[id] = true; savePref('closed', state.closed); renderPantry(); } break;
